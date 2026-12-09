@@ -60,6 +60,11 @@ details[open] summary::after{transform:rotate(-135deg)}
 background:linear-gradient(120deg,var(--coral),var(--pink) 55%,#c26bf0);box-shadow:0 10px 24px #ec489955}
 .go:active{transform:translateY(2px);box-shadow:0 4px 12px #ec489955}
 .go.sec{background:#fff;color:var(--pink);border:1.5px solid var(--line);box-shadow:none}
+.inst{display:flex;align-items:center;gap:12px;background:linear-gradient(120deg,#ffe3ec,#f1e9fd);border:1.5px solid var(--line);border-radius:20px;padding:12px 14px;margin-bottom:14px}
+.inst[hidden],.steps[hidden]{display:none}
+.instTxt{flex:1;display:flex;flex-direction:column;line-height:1.3}.instTxt b{font-size:17px}.instTxt span{font-size:14px;color:var(--soft)}
+#bInst{flex:none;background:var(--pink);color:#fff;padding:8px 18px}
+.steps{background:#fff;border:1.5px solid var(--line);border-radius:20px;padding:12px 14px 12px 34px;margin:-6px 0 14px}.steps li{margin:6px 0}
 .share{display:flex;gap:8px;margin-bottom:14px}.share button{flex:1;background:#fff;border:1.5px solid var(--line);color:var(--pink)}
 .ios{font-size:14px;color:var(--soft);text-align:center;margin:-4px 0 14px}
 .link{display:block;margin:0 auto;background:transparent;color:var(--soft);text-decoration:underline;font-weight:700}
@@ -133,6 +138,11 @@ background:radial-gradient(42% 60% at 50% 55%,#ff9aa8 0%,#ffbfd6 40%,#fde4ef 65%
 <header><h1>Mordete <span>la Lengua</span></h1><p>Describí la palabra sin decir las prohibidas</p></header>
 
 <section class="scr on" id="setup">
+ <div class="inst" id="inst" hidden>
+  <div class="instTxt"><b>Instalalo en tu celular</b><span>Queda con su ícono y anda sin internet.</span></div>
+  <button id="bInst">Instalar</button>
+ </div>
+ <ol class="steps" id="steps" hidden></ol>
  <div class="panel">
   <h3>¿Quién juega?</h3>
   <p class="hint">Consejo: mezclen edades en cada equipo.</p>
@@ -148,8 +158,7 @@ background:radial-gradient(42% 60% at 50% 55%,#ff9aa8 0%,#ffbfd6 40%,#fde4ef 65%
   <p class="hint" style="margin:12px 0 0">Normal: 166 palabras con 5 prohibidas, con cartas tucumanas. Fácil: 42 palabras con 3.</p>
  </details>
  <button class="go" id="start">¡A jugar!</button>
- <div class="share"><button id="bInst" hidden>Instalar app</button><button id="bShare">Compartir con la familia</button></div>
- <p class="ios" id="iosTip" hidden>En iPhone: tocá <b>Compartir</b> en Safari y luego <b>Añadir a pantalla de inicio</b>.</p>
+ <div class="share"><button id="bShare">Compartir con la familia</button></div>
  <details class="panel rules">
   <summary><span>Cómo se juega</span></summary>
   <ol>
@@ -571,10 +580,25 @@ renderTeams();renderSeg();
 const URL_APP='https://irixita.github.io/mordete-la-lengua/';
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
 let deferred=null;
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('bInst').hidden=false});
-$('bInst').onclick=async()=>{if(!deferred)return;deferred.prompt();try{await deferred.userChoice}catch(e){}deferred=null;$('bInst').hidden=true};
-addEventListener('appinstalled',()=>{$('bInst').hidden=true});
-if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!standalone)$('iosTip').hidden=false;
+const UA=navigator.userAgent;
+const isIOS=/iphone|ipad|ipod/i.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isAndroid=/android/i.test(UA);
+const inApp=/FBAN|FBAV|Instagram|WhatsApp|Line\//i.test(UA);
+const isSafari=isIOS&&/safari/i.test(UA)&&!/crios|fxios|edgios/i.test(UA);
+function hideInst(){$('inst').hidden=true;$('steps').hidden=true}
+if(!standalone)$('inst').hidden=false;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e});
+addEventListener('appinstalled',hideInst);
+$('bInst').onclick=async()=>{
+ if(deferred){deferred.prompt();try{const c=await deferred.userChoice;if(c.outcome==='accepted')hideInst()}catch(e){}deferred=null;return}
+ let li;
+ if(inApp)li=['Este enlace se abrió adentro de otra app y desde acá no se puede instalar.',isIOS?'Tocá los tres puntitos o “Abrir en Safari”.':'Tocá los tres puntitos ⋮ y elegí “Abrir en Chrome”.','Ahí volvé a tocar <b>Instalar</b>.'];
+ else if(isIOS&&!isSafari)li=['En iPhone hay que usar <b>Safari</b>.','Copiá el enlace y abrilo en Safari: <b>irixita.github.io/mordete-la-lengua</b>','Ahí volvé a tocar <b>Instalar</b>.'];
+ else if(isIOS)li=['Tocá el botón <b>Compartir</b> (el cuadrado con la flecha ↑), abajo en el medio.','Bajá y tocá <b>“Agregar a pantalla de inicio”</b>.','Tocá <b>Agregar</b>, arriba a la derecha.'];
+ else if(isAndroid)li=['Tocá los <b>tres puntitos ⋮</b> arriba a la derecha de Chrome.','Elegí <b>“Instalar app”</b> o <b>“Agregar a la pantalla principal”</b>.','Confirmá con <b>Instalar</b>. Aparece el ícono <b>Mordete</b>.'];
+ else li=['Abrí este enlace en el celular: <b>irixita.github.io/mordete-la-lengua</b>','Ahí tocá <b>Instalar</b>.'];
+ $('steps').innerHTML=li.map(x=>`<li>${x}</li>`).join('');$('steps').hidden=false;
+};
 $('bShare').onclick=async e=>{
  const b=e.currentTarget,t=b.textContent;
  const data={title:'Mordete la Lengua',text:'¡Juguemos a Mordete la Lengua! Describila sin decir las prohibidas:',url:URL_APP};
